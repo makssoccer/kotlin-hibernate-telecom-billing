@@ -1,0 +1,15 @@
+package study.telecom.telecom_billing.account.api
+
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RestController
+import study.telecom.telecom_billing.account.application.InvoiceService
+
+@RestController
+@RequestMapping("/api/billing-accounts/{accountId}/invoices")
+class InvoiceController(private val invoices: InvoiceService) {
+    @PostMapping("/{invoiceId}/pay")
+    fun pay(@PathVariable("accountId") accountId: Long, @PathVariable("invoiceId") invoiceId: Long): InvoiceResponse =
+        InvoiceMapper.toDto(invoices.pay(accountId, invoiceId))
+}

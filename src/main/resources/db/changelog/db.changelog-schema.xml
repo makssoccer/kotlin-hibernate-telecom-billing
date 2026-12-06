@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="001-create-subscribers" author="telecom">
+        <createTable tableName="subscribers">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" primaryKeyName="subscriber_pkey" nullable="false"/>
+            </column>
+            <column name="phone_number" type="varchar(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_subscribers_phone_number"/>
+            </column>
+            <column name="last_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="varchar(255)" defaultValue="">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="002-create-billing-account" author="telecom">
+        <createTable tableName="billing_account">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" primaryKeyName="billing_account_pkey" nullable="false"/>
+            </column>
+            <column name="balance" type="numeric(19,2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="credit_limit" type="numeric(19,2)" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subscriber_id" type="bigint">
+                <constraints nullable="false"
+                             foreignKeyName="fk_billing_account_subscriber"
+                             referencedTableName="subscribers"
+                             referencedColumnNames="id"
+                             unique="true"
+                             uniqueConstraintName="uk_billing_account_subscriber"/>
+            </column>
+        </createTable>
+        <sql><![CDATA[
+            ALTER TABLE billing_account
+                ADD CONSTRAINT ck_billing_account_credit_limit
+                    CHECK (credit_limit <> 'NaN'::numeric AND credit_limit >= 0),
+                ADD CONSTRAINT ck_billing_account_balance
+                    CHECK (balance <> 'NaN'::numeric AND balance >= -credit_limit);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="003-create-invoices" author="telecom">
+        <createTable tableName="invoices">
+            <column name="invoice_id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" primaryKeyName="invoices_pkey" nullable="false"/>
+            </column>
+            <column name="account_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="invoices_account_id_fkey"
+                             referencedTableName="billing_account" referencedColumnNames="id"/>
+            </column>
+            <column name="amount" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="billing_month" type="date">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_paid" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="invoices" indexName="invoices_account_id_idx">
+            <column name="account_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="004-create-telecom-packages" author="telecom">
+        <createTable tableName="telecom_packages">
+            <column name="pkg_id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" primaryKeyName="telecom_packages_pkey" nullable="false"/>
+            </column>
+            <column name="title" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="monthly_fee" type="numeric(19,2)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <sql><![CDATA[
+            alter table telecom_packages add constraint ck_telecom_packages_monthly_fee
+                check (monthly_fee <> 'NaN'::numeric and monthly_fee >= 0);
+        ]]></sql>
+    </changeSet>
+
+    <changeSet id="005-create-account-packages" author="telecom">
+        <createTable tableName="account_packages">
+            <column name="account_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="account_packages_account_id_fkey"
+                             referencedTableName="billing_account" referencedColumnNames="id"/>
+            </column>
+            <column name="pkg_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="account_packages_pkg_id_fkey"
+                             referencedTableName="telecom_packages" referencedColumnNames="pkg_id"/>
+            </column>
+            <column name="activated_at" type="timestamp with time zone"/>
+            <column name="active" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="account_packages" columnNames="account_id, pkg_id"
+                       constraintName="account_packages_pkey"/>
+        <createIndex tableName="account_packages" indexName="account_packages_pkg_id_idx">
+            <column name="pkg_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

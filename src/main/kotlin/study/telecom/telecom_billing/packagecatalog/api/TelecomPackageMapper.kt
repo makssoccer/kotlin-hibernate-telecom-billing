@@ -1,0 +1,11 @@
+package study.telecom.telecom_billing.packagecatalog.api
+
+import study.telecom.telecom_billing.packagecatalog.domain.TelecomPackage
+
+object TelecomPackageMapper {
+    fun toEntity(request: TelecomPackageRequest): TelecomPackage =
+        TelecomPackage(title = request.title, monthlyFee = request.monthlyFee)
+
+    fun toDto(entity: TelecomPackage): TelecomPackageResponse =
+        TelecomPackageResponse(id = requireNotNull(entity.id), title = entity.title, monthlyFee = entity.monthlyFee)
+}

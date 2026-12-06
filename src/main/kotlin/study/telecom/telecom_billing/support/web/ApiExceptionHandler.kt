@@ -1,0 +1,59 @@
+package study.telecom.telecom_billing.support.web
+
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import study.telecom.telecom_billing.account.application.BillingAccountNotFoundException
+import study.telecom.telecom_billing.account.application.InvoiceNotFoundException
+import study.telecom.telecom_billing.account.domain.CreditLimitBelowDebtException
+import study.telecom.telecom_billing.account.domain.InsufficientFundsException
+import study.telecom.telecom_billing.packagecatalog.application.TelecomPackageInUseException
+import study.telecom.telecom_billing.packagecatalog.application.TelecomPackageNotFoundException
+import study.telecom.telecom_billing.packagecatalog.domain.InvalidPackageTitleException
+import study.telecom.telecom_billing.subscriber.application.SubscriberHasInvoicesException
+import study.telecom.telecom_billing.subscriber.application.SubscriberNotFoundException
+import study.telecom.telecom_billing.subscriber.application.SubscriberPhoneConflictException
+
+@RestControllerAdvice
+class ApiExceptionHandler {
+    @ExceptionHandler(InvoiceNotFoundException::class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    fun invoiceNotFound() = MessageResponse("Квитанция для этого счёта не найдена")
+
+    @ExceptionHandler(InsufficientFundsException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun insufficientFunds() = MessageResponse("Недостаточно средств для оплаты квитанции")
+
+    @ExceptionHandler(TelecomPackageNotFoundException::class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    fun telecomPackageNotFound() = MessageResponse("Пакет услуг не найден")
+
+    @ExceptionHandler(TelecomPackageInUseException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun telecomPackageInUse() = MessageResponse("Нельзя удалить подключённый пакет услуг")
+
+    @ExceptionHandler(InvalidPackageTitleException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun invalidTelecomPackageTitle() = MessageResponse("Название пакета должно содержать от 1 до 255 символов")
+
+    @ExceptionHandler(BillingAccountNotFoundException::class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    fun billingAccountNotFound() = MessageResponse("Лицевой счёт не найден")
+
+    @ExceptionHandler(CreditLimitBelowDebtException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun creditLimitBelowDebt() = MessageResponse("Кредитный лимит не может быть меньше текущей задолженности")
+
+    @ExceptionHandler(SubscriberNotFoundException::class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    fun subscriberNotFound() = Unit
+
+    @ExceptionHandler(SubscriberPhoneConflictException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun subscriberPhoneConflict() = MessageResponse("Этот номер телефона уже зарегистрирован")
+
+    @ExceptionHandler(SubscriberHasInvoicesException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun subscriberHasInvoices() = MessageResponse("Нельзя удалить абонента, пока у его лицевого счёта есть квитанции")
+}

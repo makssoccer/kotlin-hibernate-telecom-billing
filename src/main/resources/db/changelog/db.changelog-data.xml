@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="006-demo-data" author="telecom" context="@demo">
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-701"/>
+            <column name="phone_number" value="+12025550180"/>
+            <column name="last_name" value="Example"/>
+            <column name="first_name" value="Demo"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-702"/>
+            <column name="balance" valueNumeric="25.00"/>
+            <column name="credit_limit" valueNumeric="10.00"/>
+            <column name="subscriber_id" valueNumeric="-701"/>
+        </insert>
+        <insert tableName="telecom_packages">
+            <column name="pkg_id" valueNumeric="-703"/>
+            <column name="title" value="Demo Roaming"/>
+            <column name="monthly_fee" valueNumeric="5.00"/>
+        </insert>
+        <insert tableName="invoices">
+            <column name="invoice_id" valueNumeric="-704"/>
+            <column name="account_id" valueNumeric="-702"/>
+            <column name="amount" valueNumeric="5.00"/>
+            <column name="billing_month" valueDate="2026-01-01"/>
+            <column name="is_paid" valueBoolean="false"/>
+        </insert>
+        <insert tableName="account_packages">
+            <column name="account_id" valueNumeric="-702"/>
+            <column name="pkg_id" valueNumeric="-703"/>
+            <column name="activated_at" value="2026-01-01 00:00:00+00"/>
+            <column name="active" valueBoolean="true"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>
