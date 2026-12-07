@@ -11,6 +11,7 @@ import study.telecom.telecom_billing.account.domain.exception.InsufficientFundsE
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageInUseException
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageNotFoundException
 import study.telecom.telecom_billing.packagecatalog.domain.exception.InvalidPackageTitleException
+import study.telecom.telecom_billing.subscriber.application.exception.InvalidSubscriberPhoneException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberHasInvoicesException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberNotFoundException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberPhoneConflictException
@@ -49,6 +50,10 @@ class ApiExceptionHandler {
     @ExceptionHandler(SubscriberNotFoundException::class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     fun subscriberNotFound() = Unit
+
+    @ExceptionHandler(InvalidSubscriberPhoneException::class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    fun invalidSubscriberPhone() = MessageResponse("Введите номер телефона в международном формате, например +12025550123")
 
     @ExceptionHandler(SubscriberPhoneConflictException::class)
     @ResponseStatus(HttpStatus.CONFLICT)

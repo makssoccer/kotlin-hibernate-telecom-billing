@@ -7,11 +7,14 @@ import org.hibernate.exception.ConstraintViolationException
 import org.springframework.stereotype.Service
 import study.telecom.telecom_billing.account.domain.BillingAccount
 import study.telecom.telecom_billing.account.persistence.BillingAccountRepository
+import study.telecom.telecom_billing.subscriber.application.exception.InvalidSubscriberPhoneException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberHasInvoicesException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberNotFoundException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberPhoneConflictException
 import study.telecom.telecom_billing.subscriber.domain.Subscriber
 import study.telecom.telecom_billing.subscriber.persistence.SubscriberRepository
+
+private val internationalPhoneFormat = Regex("""\+[1-9][0-9]{1,14}""")
 
 @Service
 class RegisterSubscriberService(
@@ -26,9 +29,10 @@ class RegisterSubscriberService(
     fun findById(id: Long): Optional<Subscriber> =
         sessionFactory.fromTransaction { Optional.ofNullable(subscriberRepository.findById(it, id)) }
 
-    // TODO: Добавить проверку непустого номера и ФИО при создании Subscriber
-    fun create(subscriber: Subscriber): Subscriber =
-        try {
+    // TODO: Добавить проверку непустого ФИО при создании Subscriber
+    fun create(subscriber: Subscriber): Subscriber {
+        if (!internationalPhoneFormat.matches(subscriber.phoneNumber)) throw InvalidSubscriberPhoneException()
+        return try {
             sessionFactory.fromTransaction { session ->
                 requireAvailablePhone(session, subscriber.phoneNumber)
                 subscriberRepository.persist(session, subscriber)
@@ -41,6 +45,7 @@ class RegisterSubscriberService(
             }
             throw e
         }
+    }
 
     fun update(id: Long, phoneNumber: String, lastName: String, firstName: String): Subscriber =
         try {

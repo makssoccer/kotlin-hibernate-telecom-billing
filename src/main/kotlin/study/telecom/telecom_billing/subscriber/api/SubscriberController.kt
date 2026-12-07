@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.server.ResponseStatusException
 import study.telecom.telecom_billing.subscriber.api.dto.SubscriberRequest
 import study.telecom.telecom_billing.subscriber.api.dto.SubscriberResponse
 import study.telecom.telecom_billing.subscriber.application.RegisterSubscriberService
@@ -34,10 +35,15 @@ class SubscriberController(
     }
 
     @PutMapping("/{id}")
-    fun update(@PathVariable("id") id: Long, @Valid @RequestBody request: SubscriberRequest): SubscriberResponse =
-        SubscriberMapper.toDto(
-            subscriberService.update(id, phoneNumber = request.phoneNumber, lastName = request.lastName, firstName = request.firstName)
+    fun update(@PathVariable("id") id: Long, @Valid @RequestBody request: SubscriberRequest): SubscriberResponse {
+        val phoneNumber = request.phoneNumber
+        if (phoneNumber == null || phoneNumber.isBlank() || phoneNumber.length > 255) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+        }
+        return SubscriberMapper.toDto(
+            subscriberService.update(id, phoneNumber = phoneNumber, lastName = request.lastName, firstName = request.firstName)
         )
+    }
 
     @DeleteMapping("/{id}")
     fun delete(@PathVariable("id") id: Long): MessageResponse =

@@ -7,7 +7,7 @@ import study.telecom.telecom_billing.subscriber.domain.Subscriber
 object SubscriberMapper {
     fun toEntity(request: SubscriberRequest): Subscriber =
         Subscriber(
-            phoneNumber = request.phoneNumber,
+            phoneNumber = request.phoneNumber.orEmpty(),
             lastName = request.lastName,
             firstName = request.firstName
         )

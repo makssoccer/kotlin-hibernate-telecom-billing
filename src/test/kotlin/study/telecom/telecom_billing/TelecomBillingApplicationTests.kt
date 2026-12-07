@@ -90,7 +90,7 @@ class TelecomBillingApplicationTests @Autowired constructor(
 
     @Test
     fun `registration returns the same conflict when postgres detects a concurrent duplicate`() {
-        val phone = "post-concurrent"
+        val phone = "+12025550125"
         Executors.newSingleThreadExecutor().use { executor ->
             val response = sessions.fromTransaction { session ->
                 session.persist(Subscriber(phoneNumber = phone, lastName = "Subscriber", firstName = "First"))
@@ -133,10 +133,24 @@ class TelecomBillingApplicationTests @Autowired constructor(
     fun `registration rejects blank missing and oversized input before creating a subscriber`() {
         val oversized = "a".repeat(256)
         val initialIds = registration.findAll().map { it.id }.toSet()
-        val invalidRequests = listOf(
+        val invalidPhoneRequests = listOf(
+            """{"phoneNumber":"","lastName":"Subscriber","firstName":"Test"}""",
             """{"phoneNumber":" ","lastName":"Subscriber","firstName":"Test"}""",
             """{"lastName":"Subscriber","firstName":"Test"}""",
-            """{"phoneNumber":"$oversized","lastName":"Subscriber","firstName":"Test"}""",
+            """{"phoneNumber":null,"lastName":"Subscriber","firstName":"Test"}""",
+            """{"phoneNumber":"+02025550123","lastName":"Subscriber","firstName":"Test"}""",
+            """{"phoneNumber":"+1-2025550123","lastName":"Subscriber","firstName":"Test"}""",
+            """{"phoneNumber":"+1","lastName":"Subscriber","firstName":"Test"}""",
+            """{"phoneNumber":"+1234567890123456","lastName":"Subscriber","firstName":"Test"}""",
+            """{"phoneNumber":"+1٢","lastName":"Subscriber","firstName":"Test"}"""
+        )
+        for (request in invalidPhoneRequests) {
+            mvc.perform(post("/api/subscribers").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isBadRequest)
+                .andExpect(jsonPath("$.message").value("Введите номер телефона в международном формате, например +12025550123"))
+        }
+
+        val invalidRequests = listOf(
             """{"phoneNumber":"+12025550124","lastName":" ","firstName":"Test"}""",
             """{"phoneNumber":"+12025550124","lastName":"Subscriber","firstName":""}""",
             """{"phoneNumber":"+12025550124","firstName":"Test"}""",
@@ -184,15 +198,15 @@ class TelecomBillingApplicationTests @Autowired constructor(
     @Test
     fun `put allows a name change with the current phone number`() {
         val subscriberId = requireNotNull(registration.create(
-            Subscriber(phoneNumber = "put-same-phone", lastName = "Original", firstName = "Alex")
+            Subscriber(phoneNumber = "+12025550126", lastName = "Original", firstName = "Alex")
         ).id)
 
         mvc.perform(
             put("/api/subscribers/{id}", subscriberId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"phoneNumber":"put-same-phone","lastName":"Renamed","firstName":"Alex"}""")
+                .content("""{"phoneNumber":"+12025550126","lastName":"Renamed","firstName":"Alex"}""")
         ).andExpect(status().isOk)
-            .andExpect(jsonPath("$.phoneNumber").value("put-same-phone"))
+            .andExpect(jsonPath("$.phoneNumber").value("+12025550126"))
             .andExpect(jsonPath("$.lastName").value("Renamed"))
 
         assertEquals("Renamed", registration.findById(subscriberId).orElseThrow().lastName)
@@ -201,9 +215,9 @@ class TelecomBillingApplicationTests @Autowired constructor(
     @Test
     fun `put rejects missing subscriber invalid body and duplicate phone`() {
         val subscriberId = requireNotNull(registration.create(
-            Subscriber(phoneNumber = "put-kept", lastName = "Kept", firstName = "Alex")
+            Subscriber(phoneNumber = "+12025550127", lastName = "Kept", firstName = "Alex")
         ).id)
-        registration.create(Subscriber(phoneNumber = "put-taken", lastName = "Taken", firstName = "Sam"))
+        registration.create(Subscriber(phoneNumber = "+12025550128", lastName = "Taken", firstName = "Sam"))
 
         mvc.perform(
             put("/api/subscribers/{id}", -1)
@@ -218,12 +232,12 @@ class TelecomBillingApplicationTests @Autowired constructor(
         mvc.perform(
             put("/api/subscribers/{id}", subscriberId)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"phoneNumber":"put-taken","lastName":"Conflict","firstName":"Sam"}""")
+                .content("""{"phoneNumber":"+12025550128","lastName":"Conflict","firstName":"Sam"}""")
         ).andExpect(status().isConflict)
             .andExpect(jsonPath("$.message").value("Этот номер телефона уже зарегистрирован"))
 
         val unchanged = registration.findById(subscriberId).orElseThrow()
-        assertEquals("put-kept", unchanged.phoneNumber)
+        assertEquals("+12025550127", unchanged.phoneNumber)
         assertEquals("Kept", unchanged.lastName)
         assertEquals("Alex", unchanged.firstName)
     }
