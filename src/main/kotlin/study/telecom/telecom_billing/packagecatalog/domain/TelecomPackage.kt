@@ -9,6 +9,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import java.math.BigDecimal
+import study.telecom.telecom_billing.packagecatalog.domain.exception.InvalidPackageTitleException
 
 @Entity
 @Access(AccessType.FIELD)

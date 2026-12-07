@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import study.telecom.telecom_billing.packagecatalog.api.dto.TelecomPackageRequest
+import study.telecom.telecom_billing.packagecatalog.api.dto.TelecomPackageResponse
 import study.telecom.telecom_billing.packagecatalog.application.TelecomPackageService
-import study.telecom.telecom_billing.support.web.MessageResponse
+import study.telecom.telecom_billing.support.web.dto.MessageResponse
 
 @RestController
 @RequestMapping("/api/telecom-packages")

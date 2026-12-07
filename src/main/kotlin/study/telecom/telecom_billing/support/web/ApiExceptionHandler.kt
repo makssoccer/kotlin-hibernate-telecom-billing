@@ -4,16 +4,17 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestControllerAdvice
-import study.telecom.telecom_billing.account.application.BillingAccountNotFoundException
-import study.telecom.telecom_billing.account.application.InvoiceNotFoundException
-import study.telecom.telecom_billing.account.domain.CreditLimitBelowDebtException
-import study.telecom.telecom_billing.account.domain.InsufficientFundsException
-import study.telecom.telecom_billing.packagecatalog.application.TelecomPackageInUseException
-import study.telecom.telecom_billing.packagecatalog.application.TelecomPackageNotFoundException
-import study.telecom.telecom_billing.packagecatalog.domain.InvalidPackageTitleException
-import study.telecom.telecom_billing.subscriber.application.SubscriberHasInvoicesException
-import study.telecom.telecom_billing.subscriber.application.SubscriberNotFoundException
-import study.telecom.telecom_billing.subscriber.application.SubscriberPhoneConflictException
+import study.telecom.telecom_billing.account.application.exception.BillingAccountNotFoundException
+import study.telecom.telecom_billing.account.application.exception.InvoiceNotFoundException
+import study.telecom.telecom_billing.account.domain.exception.CreditLimitBelowDebtException
+import study.telecom.telecom_billing.account.domain.exception.InsufficientFundsException
+import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageInUseException
+import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageNotFoundException
+import study.telecom.telecom_billing.packagecatalog.domain.exception.InvalidPackageTitleException
+import study.telecom.telecom_billing.subscriber.application.exception.SubscriberHasInvoicesException
+import study.telecom.telecom_billing.subscriber.application.exception.SubscriberNotFoundException
+import study.telecom.telecom_billing.subscriber.application.exception.SubscriberPhoneConflictException
+import study.telecom.telecom_billing.support.web.dto.MessageResponse
 
 @RestControllerAdvice
 class ApiExceptionHandler {

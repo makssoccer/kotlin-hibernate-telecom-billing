@@ -11,8 +11,10 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import study.telecom.telecom_billing.subscriber.api.dto.SubscriberRequest
+import study.telecom.telecom_billing.subscriber.api.dto.SubscriberResponse
 import study.telecom.telecom_billing.subscriber.application.RegisterSubscriberService
-import study.telecom.telecom_billing.support.web.MessageResponse
+import study.telecom.telecom_billing.support.web.dto.MessageResponse
 
 @RestController
 @RequestMapping("/api/subscribers")

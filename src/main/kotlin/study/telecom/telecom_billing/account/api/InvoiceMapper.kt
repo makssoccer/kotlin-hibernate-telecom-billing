@@ -1,7 +1,8 @@
 package study.telecom.telecom_billing.account.api
 
-import study.telecom.telecom_billing.account.domain.Invoice
 import java.time.YearMonth
+import study.telecom.telecom_billing.account.api.dto.InvoiceResponse
+import study.telecom.telecom_billing.account.domain.Invoice
 
 object InvoiceMapper {
     fun toDto(invoice: Invoice): InvoiceResponse =

@@ -1,4 +1,4 @@
-package study.telecom.telecom_billing.account.api
+package study.telecom.telecom_billing.account.api.dto
 
 import jakarta.validation.constraints.PositiveOrZero
 import java.math.BigDecimal

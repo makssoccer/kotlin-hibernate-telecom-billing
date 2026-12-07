@@ -1,4 +1,4 @@
-package study.telecom.telecom_billing.packagecatalog.api
+package study.telecom.telecom_billing.packagecatalog.api.dto
 
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.PositiveOrZero

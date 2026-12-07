@@ -1,14 +1,17 @@
 package study.telecom.telecom_billing.subscriber.application
 
-import org.hibernate.SessionFactory
+import java.util.Optional
 import org.hibernate.Session
+import org.hibernate.SessionFactory
 import org.hibernate.exception.ConstraintViolationException
 import org.springframework.stereotype.Service
 import study.telecom.telecom_billing.account.domain.BillingAccount
 import study.telecom.telecom_billing.account.persistence.BillingAccountRepository
+import study.telecom.telecom_billing.subscriber.application.exception.SubscriberHasInvoicesException
+import study.telecom.telecom_billing.subscriber.application.exception.SubscriberNotFoundException
+import study.telecom.telecom_billing.subscriber.application.exception.SubscriberPhoneConflictException
 import study.telecom.telecom_billing.subscriber.domain.Subscriber
 import study.telecom.telecom_billing.subscriber.persistence.SubscriberRepository
-import java.util.Optional
 
 @Service
 class RegisterSubscriberService(

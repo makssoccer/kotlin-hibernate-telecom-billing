@@ -1,5 +1,7 @@
 package study.telecom.telecom_billing.subscriber.api
 
+import study.telecom.telecom_billing.subscriber.api.dto.SubscriberRequest
+import study.telecom.telecom_billing.subscriber.api.dto.SubscriberResponse
 import study.telecom.telecom_billing.subscriber.domain.Subscriber
 
 object SubscriberMapper {

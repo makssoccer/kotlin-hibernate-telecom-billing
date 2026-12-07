@@ -1,4 +1,4 @@
-package study.telecom.telecom_billing.subscriber.api
+package study.telecom.telecom_billing.subscriber.api.dto
 
 data class SubscriberResponse(
     val id: Long?,

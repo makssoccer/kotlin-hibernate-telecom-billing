@@ -1,4 +1,4 @@
-package study.telecom.telecom_billing.subscriber.api
+package study.telecom.telecom_billing.subscriber.api.dto
 
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
