@@ -46,11 +46,11 @@ open class AccountPackage protected constructor() {
 
     internal open fun changeActive(active: Boolean): Boolean {
         if (this.active == active) return false
-        if (active) activatedAt = OffsetDateTime.now(ZoneOffset.UTC)
+        this.activatedAt = OffsetDateTime.now(ZoneOffset.UTC)
         this.active = active
         return true
     }
 }
 
 // Имена совпадают со связями, а типы — с ID связанных сущностей.
-data class AccountPackageId(var account: Long? = null, var telecomPackage: Long? = null) : Serializable
+data class AccountPackageId(var account: Long? = null, var telecomPackage: Long? = null)

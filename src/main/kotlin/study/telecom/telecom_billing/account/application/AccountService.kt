@@ -7,9 +7,9 @@ import org.hibernate.SessionFactory
 import org.springframework.stereotype.Service
 import study.telecom.telecom_billing.account.application.exception.BillingAccountNotFoundException
 import study.telecom.telecom_billing.account.domain.BillingAccount
-import study.telecom.telecom_billing.account.domain.Invoice
 import study.telecom.telecom_billing.account.persistence.BillingAccountRepository
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageNotFoundException
+import study.telecom.telecom_billing.packagecatalog.domain.TelecomPackage
 import study.telecom.telecom_billing.packagecatalog.persistence.TelecomPackageRepository
 
 @Service
@@ -41,21 +41,33 @@ class AccountService(
             if (active) account.connectPackage(telecomPackage) else account.disconnectPackage(telecomPackage)
         }
 
-    fun issueInvoiceForPackages(id: Long, packageIds: List<Long>): Invoice? =
+    fun issueInvoiceForPackages(id: Long, packageIds: List<Long>): IssueInvoiceForPackagesResult =
         sessionFactory.fromTransaction { session ->
             val account = accounts.findByIdForUpdate(session, id) ?: throw BillingAccountNotFoundException()
             val requestedIds = packageIds.distinct()
             val packagesById = packages.findByIds(session, requestedIds).associateBy { it.id }
             val requestedPackages = requestedIds.map { packagesById[it] ?: throw TelecomPackageNotFoundException() }
 
-            val amount = requestedPackages.sumOf { it.monthlyFee }
-            if (amount.signum() > 0) {
-                val invoice = account.issueInvoice(amount, YearMonth.now(ZoneOffset.UTC))
-                // flush сохраняет квитанцию по каскаду PERSIST до чтения ID.
-                session.flush()
-                invoice
-            } else {
-                null
+            val activeIds = account.packages.map { it.id }.toSet()
+            val inactivePackages = requestedPackages.filterNot { it.id in activeIds }
+            val amount = inactivePackages.sumOf { it.monthlyFee }
+            if (amount.signum() == 0) {
+                return@fromTransaction IssueInvoiceForPackagesResult(connectPackages(account, inactivePackages), null)
             }
+
+            val invoice = account.issueInvoice(amount, YearMonth.now(ZoneOffset.UTC))
+            // Автооплата доступна только в пределах баланса.
+            val connectedIds = if (account.balance >= invoice.amount) {
+                account.payInvoice(invoice)
+                connectPackages(account, inactivePackages)
+            } else {
+                emptyList()
+            }
+            // Hibernate сохраняет изменения и присваивает квитанции ID при flush.
+            session.flush()
+            IssueInvoiceForPackagesResult(connectedIds, invoice)
         }
+
+    private fun connectPackages(account: BillingAccount, packages: List<TelecomPackage>): List<Long> =
+        packages.filter(account::connectPackage).map { requireNotNull(it.id) }
 }

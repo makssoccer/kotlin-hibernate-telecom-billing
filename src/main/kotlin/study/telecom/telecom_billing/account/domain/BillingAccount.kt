@@ -84,11 +84,10 @@ open class BillingAccount protected constructor() {
     open fun disconnectPackage(telecomPackage: TelecomPackage): Boolean =
         findPackageLink(telecomPackage)?.changeActive(false) ?: false
 
-    private fun findPackageLink(telecomPackage: TelecomPackage): AccountPackage? =
-        packageLinks.firstOrNull { matchesPackage(it.telecomPackage, telecomPackage) }
-
-    private fun matchesPackage(connected: TelecomPackage, candidate: TelecomPackage): Boolean =
-        connected === candidate || (candidate.id != null && connected.id == candidate.id)
+    private fun findPackageLink(telecomPackage: TelecomPackage): AccountPackage? {
+        val packageId = requireNotNull(telecomPackage.id) { "Telecom package must be persisted" }
+        return packageLinks.firstOrNull { it.telecomPackage.id == packageId }
+    }
 
     open fun issueInvoice(amount: BigDecimal, billingMonth: YearMonth): Invoice {
         val invoice = Invoice(this, amount, billingMonth)

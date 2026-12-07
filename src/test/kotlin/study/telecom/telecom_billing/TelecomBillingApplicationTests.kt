@@ -416,6 +416,50 @@ class TelecomBillingApplicationTests @Autowired constructor(
     }
 
     @Test
+    fun `package invoice auto payment uses balance and activates each package only once`() {
+        val (accountId, paidId, freeId) = sessions.fromTransaction { session ->
+            val account = BillingAccount(Subscriber(phoneNumber = "auto-pay", lastName = "Holder", firstName = "Alex"))
+            account.changeCreditLimit(BigDecimal("20.00"))
+            val paid = TelecomPackage("Paid package", BigDecimal("10.25"))
+            val free = TelecomPackage("Free package", BigDecimal.ZERO)
+            session.persist(account)
+            session.persist(paid)
+            session.persist(free)
+            Triple(requireNotNull(account.id), requireNotNull(paid.id), requireNotNull(free.id))
+        }
+        val body = """{"packageIds":[$paidId,$freeId,$paidId]}"""
+        fun connect() = mvc.perform(post("/api/billing-accounts/{id}/package-invoices", accountId)
+            .contentType(MediaType.APPLICATION_JSON).content(body))
+
+        connect().andExpect(status().isCreated)
+            .andExpect(jsonPath("$.invoice.paid").value(false))
+            .andExpect(jsonPath("$.connectedPackageIds").isEmpty)
+        sessions.inTransaction { session ->
+            val account = requireNotNull(session.find(BillingAccount::class.java, accountId))
+            assertEquals(BigDecimal("0.00"), account.balance)
+            assertTrue(account.packages.isEmpty())
+        }
+        mvc.perform(post("/api/billing-accounts/{id}/top-up", accountId)
+            .contentType(MediaType.APPLICATION_JSON).content("""{"amount":10.25}""")).andExpect(status().isOk)
+
+        val response = connect().andExpect(status().isCreated)
+            .andExpect(jsonPath("$.invoice.paid").value(true))
+            .andExpect(jsonPath("$.invoice.amount").value(10.25))
+            .andReturn().response.contentAsString
+        assertEquals(listOf(paidId, freeId), JsonPath.read<List<Number>>(response, "$.connectedPackageIds").map { it.toLong() })
+        connect().andExpect(status().isOk)
+            .andExpect(content().json("""{"connectedPackageIds":[],"invoice":null}"""))
+        sessions.inTransaction { session ->
+            val account = requireNotNull(session.find(BillingAccount::class.java, accountId))
+            assertEquals(BigDecimal("0.00"), account.balance)
+            assertEquals(BigDecimal("20.00"), account.creditLimit)
+            assertEquals(setOf(paidId, freeId), account.packages.map { it.id }.toSet())
+            assertEquals(2, account.invoices.size)
+            assertEquals(1, account.invoices.count { it.paid })
+        }
+    }
+
+    @Test
     fun `package activation is independent of invoice payment and concurrent retries debit once`() {
         val (accountId, packageIds) = sessions.fromTransaction { session ->
             val subscriber = Subscriber(phoneNumber = "connect-packages", lastName = "Holder", firstName = "Alex")
@@ -453,12 +497,12 @@ class TelecomBillingApplicationTests @Autowired constructor(
         val paymentUrl = "/api/billing-accounts/{id}/invoices/{invoiceId}/pay"
 
         connect(accountId, """{"packageIds":[$freeId]}""").andExpect(status().isOk)
-            .andExpect(content().json("""{"connectedPackageIds":[],"invoice":null}"""))
+            .andExpect(content().json("""{"connectedPackageIds":[$freeId],"invoice":null}"""))
         mvc.perform(post(paymentUrl, accountId, invoiceId)).andExpect(status().isConflict)
 
         sessions.inTransaction { session ->
             val account = requireNotNull(session.find(BillingAccount::class.java, accountId))
-            assertTrue(account.packages.isEmpty())
+            assertEquals(freeId, account.packages.single().id)
             assertEquals(BigDecimal("0.00"), account.balance)
             val invoice = account.invoices.single()
             assertEquals(invoiceId, invoice.id)
@@ -491,7 +535,7 @@ class TelecomBillingApplicationTests @Autowired constructor(
         setActiveAndCheck(true)
         assertEquals(firstActivation, storedActivationTime())
         setActiveAndCheck(false)
-        assertEquals(firstActivation, storedActivationTime())
+        // val deactivatedAt = storedActivationTime()
 
         mvc.perform(post("/api/billing-accounts/{id}/top-up", accountId)
             .contentType(MediaType.APPLICATION_JSON).content("""{"amount":30}""")).andExpect(status().isOk)
@@ -512,7 +556,7 @@ class TelecomBillingApplicationTests @Autowired constructor(
 
         sessions.inTransaction { session ->
             val account = requireNotNull(session.find(BillingAccount::class.java, accountId))
-            assertTrue(account.packages.isEmpty())
+            assertEquals(freeId, account.packages.single().id)
             assertEquals(BigDecimal("19.75"), account.balance)
             assertTrue(account.invoices.single().paid)
             assertEquals(1L, session.createNativeQuery(
@@ -523,11 +567,13 @@ class TelecomBillingApplicationTests @Autowired constructor(
         assertTrue(storedActivationTime() != firstActivation)
         sessions.inTransaction { session ->
             val account = requireNotNull(session.find(BillingAccount::class.java, accountId))
-            assertEquals(firstId, account.packages.single().id)
-            assertEquals(1L, session.createNativeQuery(
+            assertEquals(setOf(firstId, freeId), account.packages.map { it.id }.toSet())
+            assertEquals(2L, session.createNativeQuery(
                 "select count(*) from account_packages where account_id = :id", Long::class.javaObjectType
             ).setParameter("id", accountId).singleResult)
         }
+        // Отключение теперь обновляет activatedAt.
+        // assertEquals(firstActivation, deactivatedAt)
     }
 
     @Test

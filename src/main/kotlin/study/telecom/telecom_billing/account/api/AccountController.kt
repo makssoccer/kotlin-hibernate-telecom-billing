@@ -29,6 +29,7 @@ class AccountController(private val accountService: AccountService) {
     fun topUp(@PathVariable("id") id: Long, @Valid @RequestBody request: TopUpRequest): BillingAccountResponse =
         BillingAccountMapper.toDto(accountService.topUp(id, request.amount))
 
+    // логика Админа или удалить
     @PutMapping("/{accountId}/packages/{packageId}")
     fun setPackageActive(
         @PathVariable("accountId") accountId: Long,
@@ -45,9 +46,9 @@ class AccountController(private val accountService: AccountService) {
         @PathVariable("accountId") accountId: Long,
         @Valid @RequestBody request: IssueInvoiceForPackagesRequest
     ): ResponseEntity<IssueInvoiceForPackagesResponse> {
-        val invoice = accountService.issueInvoiceForPackages(accountId, request.packageIds)
-        val status = if (invoice == null) HttpStatus.OK else HttpStatus.CREATED
-        val response = IssueInvoiceForPackagesResponse(emptyList(), invoice?.let(InvoiceMapper::toDto))
+        val result = accountService.issueInvoiceForPackages(accountId, request.packageIds)
+        val status = if (result.invoice == null) HttpStatus.OK else HttpStatus.CREATED
+        val response = IssueInvoiceForPackagesResponse(result.connectedPackageIds, result.invoice?.let(InvoiceMapper::toDto))
         return ResponseEntity.status(status).body(response)
     }
 
