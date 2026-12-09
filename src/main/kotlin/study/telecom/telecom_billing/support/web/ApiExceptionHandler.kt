@@ -4,10 +4,12 @@ import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import study.telecom.telecom_billing.account.api.dto.PendingPackagePaymentResponse
 import study.telecom.telecom_billing.account.application.exception.BillingAccountNotFoundException
 import study.telecom.telecom_billing.account.application.exception.InvoiceNotFoundException
 import study.telecom.telecom_billing.account.domain.exception.CreditLimitBelowDebtException
 import study.telecom.telecom_billing.account.domain.exception.InsufficientFundsException
+import study.telecom.telecom_billing.account.domain.exception.PackagePaymentPendingException
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageInUseException
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageNotFoundException
 import study.telecom.telecom_billing.packagecatalog.domain.exception.InvalidPackageTitleException
@@ -19,6 +21,11 @@ import study.telecom.telecom_billing.support.web.dto.MessageResponse
 
 @RestControllerAdvice
 class ApiExceptionHandler {
+    @ExceptionHandler(PackagePaymentPendingException::class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    fun packagePaymentPending(e: PackagePaymentPendingException) =
+        PendingPackagePaymentResponse("Пакет ожидает оплаты квитанции", e.invoiceId)
+
     @ExceptionHandler(InvoiceNotFoundException::class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
     fun invoiceNotFound() = MessageResponse("Квитанция для этого счёта не найдена")

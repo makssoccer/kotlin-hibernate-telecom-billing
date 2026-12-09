@@ -14,6 +14,11 @@ class InvoiceService(
     private val invoices: InvoiceRepository,
     private val sessionFactory: SessionFactory
 ) {
+    fun findById(accountId: Long, invoiceId: Long): Invoice =
+        sessionFactory.fromTransaction { session ->
+            invoices.findByAccountAndId(session, accountId, invoiceId) ?: throw InvoiceNotFoundException()
+        }
+
     fun pay(accountId: Long, invoiceId: Long): Invoice =
         sessionFactory.fromTransaction { session ->
             val account = accounts.findByIdForUpdate(session, accountId) ?: throw BillingAccountNotFoundException()

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="007-add-pending-package-invoice" author="telecom">
+        <addUniqueConstraint tableName="invoices" columnNames="invoice_id, account_id"
+                             constraintName="uk_invoices_invoice_account"/>
+        <addColumn tableName="account_packages">
+            <column name="pending_invoice_id" type="bigint"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="account_packages" baseColumnNames="pending_invoice_id, account_id"
+                                 referencedTableName="invoices" referencedColumnNames="invoice_id, account_id"
+                                 constraintName="fk_account_packages_pending_invoice"/>
+    </changeSet>
+</databaseChangeLog>

@@ -10,6 +10,7 @@ import jakarta.persistence.IdClass
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
+import study.telecom.telecom_billing.account.domain.exception.PackagePaymentPendingException
 import study.telecom.telecom_billing.packagecatalog.domain.TelecomPackage
 import java.io.Serializable
 import java.time.OffsetDateTime
@@ -39,6 +40,10 @@ open class AccountPackage protected constructor() {
     open var active: Boolean = false
         protected set
 
+    @field:ManyToOne(fetch = FetchType.LAZY)
+    @field:JoinColumn(name = "pending_invoice_id")
+    private var pendingInvoice: Invoice? = null
+
     internal constructor(account: BillingAccount, telecomPackage: TelecomPackage) : this() {
         this.account = account
         this.telecomPackage = telecomPackage
@@ -46,9 +51,29 @@ open class AccountPackage protected constructor() {
 
     internal open fun changeActive(active: Boolean): Boolean {
         if (this.active == active) return false
+        if (active) requireNoPendingPayment()
         this.activatedAt = OffsetDateTime.now(ZoneOffset.UTC)
         this.active = active
         return true
+    }
+
+    internal open fun requireNoPendingPayment() {
+        pendingInvoice?.let { throw PackagePaymentPendingException(requireNotNull(it.id)) }
+    }
+
+    internal open fun awaitPayment(invoice: Invoice) {
+        check(!active && !invoice.paid && invoice.account === account)
+        requireNotNull(invoice.id)
+        requireNoPendingPayment()
+        pendingInvoice = invoice
+    }
+
+    internal open fun activateAfterPayment(invoiceId: Long) {
+        // Без ожидаемой квитанции ?.id даёт null. При null или другом ID выходим без изменений.
+        if (pendingInvoice?.id != invoiceId) return
+        // Сначала снимаем ожидание оплаты: changeActive(true) проверяет, что его больше нет.
+        pendingInvoice = null
+        changeActive(true)
     }
 }
 

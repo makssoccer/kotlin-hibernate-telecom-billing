@@ -76,13 +76,22 @@ open class BillingAccount protected constructor() {
     }
 
     open fun connectPackage(telecomPackage: TelecomPackage): Boolean {
-        val link = findPackageLink(telecomPackage)
-            ?: AccountPackage(this, telecomPackage).also { packageLinks.add(it) }
-        return link.changeActive(true)
+        return getOrCreatePackageLink(telecomPackage).changeActive(true)
     }
 
     open fun disconnectPackage(telecomPackage: TelecomPackage): Boolean =
         findPackageLink(telecomPackage)?.changeActive(false) ?: false
+
+    open fun requireNoPendingPackagePayments(packages: List<TelecomPackage>) {
+        packages.forEach { findPackageLink(it)?.requireNoPendingPayment() }
+    }
+
+    open fun awaitPackagePayment(packages: List<TelecomPackage>, invoice: Invoice) {
+        packages.forEach { getOrCreatePackageLink(it).awaitPayment(invoice) }
+    }
+
+    private fun getOrCreatePackageLink(telecomPackage: TelecomPackage): AccountPackage =
+        findPackageLink(telecomPackage) ?: AccountPackage(this, telecomPackage).also { packageLinks.add(it) }
 
     private fun findPackageLink(telecomPackage: TelecomPackage): AccountPackage? {
         val packageId = requireNotNull(telecomPackage.id) { "Telecom package must be persisted" }
@@ -95,7 +104,11 @@ open class BillingAccount protected constructor() {
         return invoice
     }
 
+    open fun issuePackageInvoice(packages: List<TelecomPackage>): Invoice =
+        Invoice(this, packages).also { invoiceEntries.add(it) }
+
     open fun payInvoice(invoice: Invoice) {
+        // Как == для объектов в Java, === сравнивает ссылки: квитанция должна принадлежать этому счёту.
         require(invoice.account === this) { "Invoice belongs to a different account" }
         if (invoice.paid) return
 
@@ -104,5 +117,9 @@ open class BillingAccount protected constructor() {
 
         currentBalance = remainingBalance
         invoice.markPaid()
+        // Если invoice.id == null, ?.let пропускает весь блок. Иначе let передаёт ID в параметр invoiceId.
+        // forEach проходит по всем связям счёта. Внутри его блока it — текущая связь.
+        // activateAfterPayment включает связь и очищает ожидание, только если она ждёт оплаты квитанции с этим ID.
+        invoice.id?.let { invoiceId -> packageLinks.forEach { it.activateAfterPayment(invoiceId) } }
     }
 }

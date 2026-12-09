@@ -7,4 +7,6 @@
 
     <include file="db.changelog-schema.xml" relativeToChangelogFile="true"/>
     <include file="db.changelog-data.xml" relativeToChangelogFile="true"/>
+    <include file="db.changelog-pending-package-payment.xml" relativeToChangelogFile="true"/>
+    <include file="db.changelog-invoice-items.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

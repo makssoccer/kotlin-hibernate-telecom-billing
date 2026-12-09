@@ -1,8 +1,6 @@
 package study.telecom.telecom_billing.account.application
 
 import java.math.BigDecimal
-import java.time.YearMonth
-import java.time.ZoneOffset
 import org.hibernate.SessionFactory
 import org.springframework.stereotype.Service
 import study.telecom.telecom_billing.account.application.exception.BillingAccountNotFoundException
@@ -50,21 +48,22 @@ class AccountService(
 
             val activeIds = account.packages.map { it.id }.toSet()
             val inactivePackages = requestedPackages.filterNot { it.id in activeIds }
-            val amount = inactivePackages.sumOf { it.monthlyFee }
-            if (amount.signum() == 0) {
+            account.requireNoPendingPackagePayments(inactivePackages)
+            if (inactivePackages.none { it.monthlyFee.signum() > 0 }) {
                 return@fromTransaction IssueInvoiceForPackagesResult(connectPackages(account, inactivePackages), null)
             }
 
-            val invoice = account.issueInvoice(amount, YearMonth.now(ZoneOffset.UTC))
+            val invoice = account.issuePackageInvoice(inactivePackages)
+            // Сохраняем квитанцию заранее, чтобы у ожидающих связей был её ID.
+            session.flush()
             // Автооплата доступна только в пределах баланса.
             val connectedIds = if (account.balance >= invoice.amount) {
                 account.payInvoice(invoice)
                 connectPackages(account, inactivePackages)
             } else {
+                account.awaitPackagePayment(inactivePackages, invoice)
                 emptyList()
             }
-            // Hibernate сохраняет изменения и присваивает квитанции ID при flush.
-            session.flush()
             IssueInvoiceForPackagesResult(connectedIds, invoice)
         }
 
