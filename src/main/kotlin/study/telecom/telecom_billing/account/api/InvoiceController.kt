@@ -16,6 +16,8 @@ class InvoiceController(private val invoices: InvoiceService) {
         InvoiceMapper.toDto(invoices.findById(accountId, invoiceId))
 
     @PostMapping("/{invoiceId}/pay")
-    fun pay(@PathVariable("accountId") accountId: Long, @PathVariable("invoiceId") invoiceId: Long): InvoiceResponse =
-        InvoiceMapper.toDto(invoices.pay(accountId, invoiceId))
+    fun pay(@PathVariable("accountId") accountId: Long, @PathVariable("invoiceId") invoiceId: Long): InvoiceResponse {
+        val result = invoices.pay(accountId, invoiceId)
+        return InvoiceMapper.toDto(result.invoice, result.deviceOffers)
+    }
 }

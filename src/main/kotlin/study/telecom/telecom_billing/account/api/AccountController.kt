@@ -48,7 +48,10 @@ class AccountController(private val accountService: AccountService) {
     ): ResponseEntity<IssueInvoiceForPackagesResponse> {
         val result = accountService.issueInvoiceForPackages(accountId, request.packageIds)
         val status = if (result.invoice == null) HttpStatus.OK else HttpStatus.CREATED
-        val response = IssueInvoiceForPackagesResponse(result.connectedPackageIds, result.invoice?.let(InvoiceMapper::toDto))
+        val response = IssueInvoiceForPackagesResponse(
+            result.connectedPackageIds, result.invoice?.let { InvoiceMapper.toDto(it) },
+            result.deviceOffers.map(InvoiceMapper::toDeviceOfferDto)
+        )
         return ResponseEntity.status(status).body(response)
     }
 

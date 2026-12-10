@@ -19,11 +19,11 @@ class InvoiceService(
             invoices.findByAccountAndId(session, accountId, invoiceId) ?: throw InvoiceNotFoundException()
         }
 
-    fun pay(accountId: Long, invoiceId: Long): Invoice =
+    fun pay(accountId: Long, invoiceId: Long): InvoicePaymentResult =
         sessionFactory.fromTransaction { session ->
             val account = accounts.findByIdForUpdate(session, accountId) ?: throw BillingAccountNotFoundException()
             val invoice = invoices.findByAccountAndId(session, accountId, invoiceId) ?: throw InvoiceNotFoundException()
-            account.payInvoice(invoice)
-            invoice
+            val activated = account.payInvoice(invoice)
+            InvoicePaymentResult(invoice, activated.mapNotNull(DeviceOffer::forPackage))
         }
 }

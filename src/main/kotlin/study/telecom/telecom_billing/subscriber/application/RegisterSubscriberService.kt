@@ -3,10 +3,12 @@ package study.telecom.telecom_billing.subscriber.application
 import java.util.Optional
 import org.hibernate.Session
 import org.hibernate.SessionFactory
-import org.hibernate.exception.ConstraintViolationException
 import org.springframework.stereotype.Service
+import study.telecom.telecom_billing.account.application.exception.AccountHasDeviceConnectionException
 import study.telecom.telecom_billing.account.domain.BillingAccount
 import study.telecom.telecom_billing.account.persistence.BillingAccountRepository
+import study.telecom.telecom_billing.account.persistence.DeviceConnectionRepository
+import study.telecom.telecom_billing.account.persistence.InvoiceRepository
 import study.telecom.telecom_billing.subscriber.application.exception.InvalidSubscriberPhoneException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberHasInvoicesException
 import study.telecom.telecom_billing.subscriber.application.exception.SubscriberNotFoundException
@@ -20,6 +22,8 @@ private val internationalPhoneFormat = Regex("""\+[1-9][0-9]{1,14}""")
 class RegisterSubscriberService(
     private val subscriberRepository: SubscriberRepository,
     private val billingAccountRepository: BillingAccountRepository,
+    private val invoices: InvoiceRepository,
+    private val deviceConnections: DeviceConnectionRepository,
     private val sessionFactory: SessionFactory
 ) {
     // Hibernate открывает Session, фиксирует транзакцию и выполняет откат при исключении.
@@ -32,59 +36,43 @@ class RegisterSubscriberService(
     // TODO: Добавить проверку непустого ФИО при создании Subscriber
     fun create(subscriber: Subscriber): Subscriber {
         if (!internationalPhoneFormat.matches(subscriber.phoneNumber)) throw InvalidSubscriberPhoneException()
-        return try {
-            sessionFactory.fromTransaction { session ->
-                requireAvailablePhone(session, subscriber.phoneNumber)
-                subscriberRepository.persist(session, subscriber)
-                billingAccountRepository.persist(session, BillingAccount(subscriber))
-                subscriber
-            }
-        } catch (e: ConstraintViolationException) {
-            if (e.constraintName == "uk_subscribers_phone_number") {
-                throw SubscriberPhoneConflictException(e)
-            }
-            throw e
+        return sessionFactory.fromTransaction { session ->
+            requireAvailablePhone(session, subscriber.phoneNumber)
+            subscriberRepository.persist(session, subscriber)
+            billingAccountRepository.persist(session, BillingAccount(subscriber))
+            subscriber
         }
     }
 
     fun update(id: Long, phoneNumber: String, lastName: String, firstName: String): Subscriber =
-        try {
-            sessionFactory.fromTransaction { session ->
-                val subscriber = subscriberRepository.findById(session, id) ?: throw SubscriberNotFoundException()
-                if (subscriber.phoneNumber != phoneNumber) {
-                    requireAvailablePhone(session, phoneNumber)
-                    subscriber.phoneNumber = phoneNumber
-                }
-                subscriber.lastName = lastName
-                subscriber.firstName = firstName
-                subscriber
+        sessionFactory.fromTransaction { session ->
+            val subscriber = subscriberRepository.findByIdForUpdate(session, id) ?: throw SubscriberNotFoundException()
+            if (subscriber.phoneNumber != phoneNumber) {
+                requireAvailablePhone(session, phoneNumber)
+                subscriber.phoneNumber = phoneNumber
             }
-        } catch (e: ConstraintViolationException) {
-            if (e.constraintName == "uk_subscribers_phone_number") {
-                throw SubscriberPhoneConflictException(e)
-            }
-            throw e
+            subscriber.lastName = lastName
+            subscriber.firstName = firstName
+            subscriber
         }
 
     fun delete(id: Long): Boolean =
-        try {
-            sessionFactory.fromTransaction { session ->
-                val account = billingAccountRepository.findBySubscriberId(session, id)
-                if (account != null) {
-                    billingAccountRepository.remove(session, account)
-                    // remove ставит DELETE в очередь. flush выполняет его до запроса удаления абонента.
-                    session.flush()
-                }
-                subscriberRepository.deleteById(session, id) == 1
+        sessionFactory.fromTransaction { session ->
+            val account = billingAccountRepository.findBySubscriberIdForUpdate(session, id)
+            if (account != null) {
+                val accountId = requireNotNull(account.id)
+                if (invoices.existsByAccountId(session, accountId)) throw SubscriberHasInvoicesException()
+                if (deviceConnections.existsByAccountId(session, accountId)) throw AccountHasDeviceConnectionException()
+                billingAccountRepository.remove(session, account)
+                // remove ставит DELETE в очередь. flush выполняет его до запроса удаления абонента.
+                session.flush()
             }
-        } catch (e: ConstraintViolationException) {
-            if (e.constraintName == "invoices_account_id_fkey") {
-                throw SubscriberHasInvoicesException(e)
-            }
-            throw e
+            subscriberRepository.deleteById(session, id) == 1
         }
 
+
     private fun requireAvailablePhone(session: Session, phoneNumber: String) {
+        subscriberRepository.lockPhoneNumber(session, phoneNumber)
         if (subscriberRepository.existsByPhoneNumber(session, phoneNumber)) throw SubscriberPhoneConflictException()
     }
 

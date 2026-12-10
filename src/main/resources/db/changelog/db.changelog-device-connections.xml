@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+    <changeSet id="009-add-device-connections" author="telecom">
+        <addColumn tableName="telecom_packages">
+            <column name="required_device_type" type="varchar(255)"/>
+        </addColumn>
+        <createTable tableName="device_connections">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="account_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_device_connections_account"
+                             referencedTableName="billing_account" referencedColumnNames="id"/>
+            </column>
+            <column name="package_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_device_connections_package"
+                             referencedTableName="telecom_packages" referencedColumnNames="pkg_id"/>
+            </column>
+            <column name="warehouse_request_id" type="uuid">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_device_connections_request"/>
+            </column>
+            <column name="device_type" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="warehouse_reservation_id" type="bigint"/>
+            <column name="serial_number" type="varchar(255)"/>
+            <column name="invoice_id" type="bigint"/>
+        </createTable>
+        <addUniqueConstraint tableName="device_connections" columnNames="account_id, package_id"
+                             constraintName="uk_device_connections_account_package"/>
+        <addForeignKeyConstraint baseTableName="device_connections" baseColumnNames="invoice_id, account_id"
+                                 referencedTableName="invoices" referencedColumnNames="invoice_id, account_id"
+                                 constraintName="fk_device_connections_invoice"/>
+    </changeSet>
+</databaseChangeLog>

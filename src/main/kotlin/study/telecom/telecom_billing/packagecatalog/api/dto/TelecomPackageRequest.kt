@@ -12,5 +12,6 @@ data class TelecomPackageRequest(
     val title: String,
 
     @field:PositiveOrZero
-    val monthlyFee: BigDecimal
+    val monthlyFee: BigDecimal,
+    val requiredDeviceType: String? = null
 )

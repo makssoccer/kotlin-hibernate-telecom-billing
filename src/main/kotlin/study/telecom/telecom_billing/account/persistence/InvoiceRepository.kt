@@ -6,6 +6,12 @@ import study.telecom.telecom_billing.account.domain.Invoice
 
 @Repository
 class InvoiceRepository {
+    fun existsByAccountId(session: Session, accountId: Long): Boolean =
+        session.createSelectionQuery("select i.id from Invoice i where i.account.id = :accountId", Long::class.javaObjectType)
+            .setParameter("accountId", accountId)
+            .setMaxResults(1)
+            .resultList.isNotEmpty()
+
     fun findByAccountAndId(session: Session, accountId: Long, invoiceId: Long): Invoice? =
         session.createSelectionQuery(
             // Загружаем позиции в Session: маппер ответа вызывается уже после транзакции.

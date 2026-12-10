@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController
 import study.telecom.telecom_billing.packagecatalog.api.dto.TelecomPackageRequest
 import study.telecom.telecom_billing.packagecatalog.api.dto.TelecomPackageResponse
 import study.telecom.telecom_billing.packagecatalog.application.TelecomPackageService
+import study.telecom.telecom_billing.packagecatalog.domain.DeviceType
 import study.telecom.telecom_billing.support.web.dto.MessageResponse
 
 @RestController
@@ -26,7 +27,12 @@ class TelecomPackageController(private val packages: TelecomPackageService) {
 
     @PutMapping("/{id}")
     fun update(@PathVariable("id") id: Long, @Valid @RequestBody request: TelecomPackageRequest): TelecomPackageResponse =
-        TelecomPackageMapper.toDto(packages.update(id, request.title, request.monthlyFee))
+        TelecomPackageMapper.toDto(
+            packages.update(
+                id, request.title, request.monthlyFee,
+                requiredDeviceType = request.requiredDeviceType?.let(DeviceType::parse)
+            )
+        )
 
     @GetMapping("/{id}")
     fun findById(@PathVariable("id") id: Long): TelecomPackageResponse =

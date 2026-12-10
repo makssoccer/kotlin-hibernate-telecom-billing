@@ -4,6 +4,8 @@ import jakarta.persistence.Access
 import jakarta.persistence.AccessType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
@@ -33,7 +35,15 @@ open class TelecomPackage protected constructor() {
     open val monthlyFee: BigDecimal
         get() = currentMonthlyFee
 
-    constructor(title: String, monthlyFee: BigDecimal) : this() {
+    @field:Enumerated(EnumType.STRING)
+    @field:Column(name = "required_device_type", updatable = false)
+    private var deviceType: DeviceType? = null
+
+    open val requiredDeviceType: DeviceType?
+        get() = deviceType
+
+    constructor(title: String, monthlyFee: BigDecimal, requiredDeviceType: DeviceType? = null) : this() {
+        this.deviceType = requiredDeviceType
         applyDetails(title, monthlyFee)
     }
 

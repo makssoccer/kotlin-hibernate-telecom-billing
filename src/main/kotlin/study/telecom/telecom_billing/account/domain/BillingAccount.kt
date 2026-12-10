@@ -107,19 +107,18 @@ open class BillingAccount protected constructor() {
     open fun issuePackageInvoice(packages: List<TelecomPackage>): Invoice =
         Invoice(this, packages).also { invoiceEntries.add(it) }
 
-    open fun payInvoice(invoice: Invoice) {
+    open fun payInvoice(invoice: Invoice): List<TelecomPackage> {
         // Как == для объектов в Java, === сравнивает ссылки: квитанция должна принадлежать этому счёту.
         require(invoice.account === this) { "Invoice belongs to a different account" }
-        if (invoice.paid) return
+        if (invoice.paid) return emptyList()
 
         val remainingBalance = currentBalance.subtract(invoice.amount)
         if (remainingBalance < currentCreditLimit.negate()) throw InsufficientFundsException()
 
         currentBalance = remainingBalance
         invoice.markPaid()
-        // Если invoice.id == null, ?.let пропускает весь блок. Иначе let передаёт ID в параметр invoiceId.
-        // forEach проходит по всем связям счёта. Внутри его блока it — текущая связь.
-        // activateAfterPayment включает связь и очищает ожидание, только если она ждёт оплаты квитанции с этим ID.
-        invoice.id?.let { invoiceId -> packageLinks.forEach { it.activateAfterPayment(invoiceId) } }
+        // Без ID у квитанции нет ожидающих связей. Возвращаем пакеты, которые включил этот платёж.
+        val invoiceId = invoice.id ?: return emptyList()
+        return packageLinks.filter { it.activateAfterPayment(invoiceId) }.map { it.telecomPackage }
     }
 }

@@ -68,12 +68,12 @@ open class AccountPackage protected constructor() {
         pendingInvoice = invoice
     }
 
-    internal open fun activateAfterPayment(invoiceId: Long) {
+    internal open fun activateAfterPayment(invoiceId: Long): Boolean {
         // Без ожидаемой квитанции ?.id даёт null. При null или другом ID выходим без изменений.
-        if (pendingInvoice?.id != invoiceId) return
+        if (pendingInvoice?.id != invoiceId) return false
         // Сначала снимаем ожидание оплаты: changeActive(true) проверяет, что его больше нет.
         pendingInvoice = null
-        changeActive(true)
+        return changeActive(true)
     }
 }
 

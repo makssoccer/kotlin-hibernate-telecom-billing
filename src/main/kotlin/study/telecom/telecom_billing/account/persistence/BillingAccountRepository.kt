@@ -20,10 +20,12 @@ class BillingAccountRepository {
         session.refresh(account)
     }
 
-    fun findBySubscriberId(session: Session, subscriberId: Long): BillingAccount? =
+    fun findBySubscriberIdForUpdate(session: Session, subscriberId: Long): BillingAccount? =
         session.createSelectionQuery(
             "from BillingAccount where accountOwner.id = :subscriberId", BillingAccount::class.java
-        ).setParameter("subscriberId", subscriberId).uniqueResult()
+        ).setParameter("subscriberId", subscriberId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .uniqueResult()
 
     fun remove(session: Session, account: BillingAccount) {
         session.remove(account)

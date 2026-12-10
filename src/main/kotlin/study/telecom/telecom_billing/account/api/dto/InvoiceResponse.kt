@@ -11,5 +11,6 @@ data class InvoiceResponse(
     val paid: Boolean,
     val issuedAt: Instant?,
     val paidAt: Instant?,
-    val items: List<InvoiceItemResponse>
+    val items: List<InvoiceItemResponse>,
+    val deviceOffers: List<DeviceOfferResponse> = emptyList()
 )

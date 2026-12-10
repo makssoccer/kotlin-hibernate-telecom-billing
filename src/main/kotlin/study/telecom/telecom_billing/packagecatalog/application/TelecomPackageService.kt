@@ -2,11 +2,13 @@ package study.telecom.telecom_billing.packagecatalog.application
 
 import java.math.BigDecimal
 import org.hibernate.SessionFactory
-import org.hibernate.exception.ConstraintViolationException
 import org.springframework.stereotype.Service
+import study.telecom.telecom_billing.packagecatalog.application.exception.PackageHasDeviceConnectionException
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageInUseException
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageNotFoundException
+import study.telecom.telecom_billing.packagecatalog.domain.DeviceType
 import study.telecom.telecom_billing.packagecatalog.domain.TelecomPackage
+import study.telecom.telecom_billing.packagecatalog.domain.exception.InvalidDeviceTypeException
 import study.telecom.telecom_billing.packagecatalog.persistence.TelecomPackageRepository
 
 @Service
@@ -26,9 +28,17 @@ class TelecomPackageService(
             telecomPackage
         }
 
-    fun update(id: Long, title: String, monthlyFee: BigDecimal): TelecomPackage =
+    fun update(
+        id: Long,
+        title: String,
+        monthlyFee: BigDecimal,
+        requiredDeviceType: DeviceType? = null
+    ): TelecomPackage =
         sessionFactory.fromTransaction { session ->
             val telecomPackage = packages.findById(session, id) ?: throw TelecomPackageNotFoundException()
+            if (requiredDeviceType != null && requiredDeviceType != telecomPackage.requiredDeviceType) {
+                throw InvalidDeviceTypeException("Тип приставки для созданного пакета нельзя изменить")
+            }
             telecomPackage.updateDetails(title, monthlyFee)
             session.flush()
             session.refresh(telecomPackage)
@@ -36,10 +46,11 @@ class TelecomPackageService(
         }
 
     fun delete(id: Long): Boolean =
-        try {
-            sessionFactory.fromTransaction { packages.deleteById(it, id) == 1 }
-        } catch (e: ConstraintViolationException) {
-            if (e.constraintName == "account_packages_pkg_id_fkey") throw TelecomPackageInUseException(e)
-            throw e
+        sessionFactory.fromTransaction { session ->
+            // Запись связи сначала блокирует счёт, затем пакет. Удаление блокирует только пакет.
+            packages.findByIdForUpdate(session, id) ?: return@fromTransaction false
+            if (packages.hasAccountLinks(session, id)) throw TelecomPackageInUseException()
+            if (packages.hasDeviceOrders(session, id)) throw PackageHasDeviceConnectionException()
+            packages.deleteById(session, id) == 1
         }
 }
