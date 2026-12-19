@@ -7,7 +7,9 @@ import study.telecom.telecom_billing.account.application.exception.BillingAccoun
 import study.telecom.telecom_billing.account.application.exception.DeviceConnectionRequiredException
 import study.telecom.telecom_billing.account.domain.BillingAccount
 import study.telecom.telecom_billing.account.domain.Invoice
+import study.telecom.telecom_billing.account.integration.BalanceRefreshPublisher
 import study.telecom.telecom_billing.account.persistence.BillingAccountRepository
+import study.telecom.telecom_billing.account.persistence.OutboxRepository
 import study.telecom.telecom_billing.packagecatalog.application.exception.TelecomPackageNotFoundException
 import study.telecom.telecom_billing.packagecatalog.domain.TelecomPackage
 import study.telecom.telecom_billing.packagecatalog.persistence.TelecomPackageRepository
@@ -16,6 +18,8 @@ import study.telecom.telecom_billing.packagecatalog.persistence.TelecomPackageRe
 class AccountService(
     private val accounts: BillingAccountRepository,
     private val packages: TelecomPackageRepository,
+    private val outbox: OutboxRepository,
+    private val balanceRefresh: BalanceRefreshPublisher,
     private val sessionFactory: SessionFactory
 ) {
     fun changeCreditLimit(id: Long, creditLimit: BigDecimal): BillingAccount =
@@ -26,13 +30,22 @@ class AccountService(
             account
         }
 
-    fun topUp(id: Long, amount: BigDecimal): BillingAccount =
+    fun findBalance(id: Long): BigDecimal =
         sessionFactory.fromTransaction { session ->
-            val account = accounts.findByIdForUpdate(session, id) ?: throw BillingAccountNotFoundException()
-            account.topUp(amount)
-            accounts.flushAndRefresh(session, account)
-            account
+            (accounts.findById(session, id) ?: throw BillingAccountNotFoundException()).balance
         }
+
+    fun topUp(id: Long, amount: BigDecimal): BillingAccount {
+        val account = sessionFactory.fromTransaction { session ->
+            val managed = accounts.findByIdForUpdate(session, id) ?: throw BillingAccountNotFoundException()
+            managed.topUp(amount)
+            accounts.flushAndRefresh(session, managed)
+            managed
+        }
+        // Сигнал ставится в очередь только после коммита пополнения.
+        balanceRefresh.requestRefresh(id)
+        return account
+    }
 
     fun setPackageActive(accountId: Long, packageId: Long, active: Boolean): Unit =
         sessionFactory.inTransaction { session ->
@@ -63,6 +76,7 @@ class AccountService(
             // Автооплата доступна только в пределах баланса.
             if (account.balance >= invoice.amount) {
                 account.payInvoice(invoice)
+                outbox.append(session, invoice)
                 return@fromTransaction activationResult(account, inactivePackages, invoice)
             }
             account.awaitPackagePayment(inactivePackages, invoice)

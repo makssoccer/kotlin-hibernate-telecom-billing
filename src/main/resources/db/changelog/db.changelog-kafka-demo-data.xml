@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="012-kafka-demo-data" author="telecom">
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7101"/>
+            <column name="phone_number" value="+12065550100"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo01"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7102"/>
+            <column name="phone_number" value="+12065550101"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo02"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7103"/>
+            <column name="phone_number" value="+12065550102"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo03"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7104"/>
+            <column name="phone_number" value="+12065550103"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo04"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7105"/>
+            <column name="phone_number" value="+12065550104"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo05"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7106"/>
+            <column name="phone_number" value="+12065550105"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo06"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7107"/>
+            <column name="phone_number" value="+12065550106"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo07"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7108"/>
+            <column name="phone_number" value="+12065550107"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo08"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7109"/>
+            <column name="phone_number" value="+12065550108"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo09"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="subscribers">
+            <column name="id" valueNumeric="-7110"/>
+            <column name="phone_number" value="+12065550109"/>
+            <column name="last_name" value="Kafka"/>
+            <column name="first_name" value="Demo10"/>
+            <column name="status" value="ACTIVE"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7201"/>
+            <column name="balance" valueNumeric="0.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7101"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7202"/>
+            <column name="balance" valueNumeric="0.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7102"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7203"/>
+            <column name="balance" valueNumeric="0.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7103"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7204"/>
+            <column name="balance" valueNumeric="0.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7104"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7205"/>
+            <column name="balance" valueNumeric="0.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7105"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7206"/>
+            <column name="balance" valueNumeric="10.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7106"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7207"/>
+            <column name="balance" valueNumeric="10.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7107"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7208"/>
+            <column name="balance" valueNumeric="10.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7108"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7209"/>
+            <column name="balance" valueNumeric="10.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7109"/>
+        </insert>
+        <insert tableName="billing_account">
+            <column name="id" valueNumeric="-7210"/>
+            <column name="balance" valueNumeric="10.00"/>
+            <column name="credit_limit" valueNumeric="0.00"/>
+            <column name="subscriber_id" valueNumeric="-7110"/>
+        </insert>
+        <insert tableName="telecom_packages">
+            <column name="pkg_id" valueNumeric="-7301"/>
+            <column name="title" value="Kafka Demo"/>
+            <column name="monthly_fee" valueNumeric="5.00"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

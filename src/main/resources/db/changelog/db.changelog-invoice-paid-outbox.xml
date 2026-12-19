@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+    <changeSet id="011-create-invoice-paid-outbox" author="telecom">
+        <createTable tableName="outbox_events">
+            <column name="event_id" type="uuid">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="account_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="invoice_id" type="bigint">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_outbox_events_invoice"
+                             foreignKeyName="fk_outbox_events_invoice"
+                             referencedTableName="invoices" referencedColumnNames="invoice_id"/>
+            </column>
+            <column name="payload" type="text"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempt_count" type="integer">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamp with time zone"><constraints nullable="false"/></column>
+            <column name="published_at" type="timestamp with time zone"/>
+            <column name="processed_at" type="timestamp with time zone"/>
+            <column name="next_attempt_at" type="timestamp with time zone"/>
+            <column name="error_code" type="text"/>
+            <column name="error_message" type="text"/>
+        </createTable>
+        <createIndex tableName="outbox_events" indexName="idx_outbox_events_status_created">
+            <column name="status"/>
+            <column name="created_at"/>
+            <column name="event_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

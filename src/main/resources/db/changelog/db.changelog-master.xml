@@ -11,4 +11,6 @@
     <include file="db.changelog-invoice-items.xml" relativeToChangelogFile="true"/>
     <include file="db.changelog-device-connections.xml" relativeToChangelogFile="true"/>
     <include file="db.changelog-legacy-device-payments.xml" relativeToChangelogFile="true"/>
+    <include file="db.changelog-invoice-paid-outbox.xml" relativeToChangelogFile="true"/>
+    <include file="db.changelog-kafka-demo-data.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

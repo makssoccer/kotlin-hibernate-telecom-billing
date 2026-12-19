@@ -7,6 +7,8 @@ import study.telecom.telecom_billing.account.domain.BillingAccount
 
 @Repository
 class BillingAccountRepository {
+    fun findById(session: Session, id: Long): BillingAccount? = session.find(BillingAccount::class.java, id)
+
     fun findByIdForUpdate(session: Session, id: Long): BillingAccount? =
         session.find(BillingAccount::class.java, id, LockModeType.PESSIMISTIC_WRITE)
 
