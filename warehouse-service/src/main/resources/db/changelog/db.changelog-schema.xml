@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+    <changeSet id="001-create-devices" author="warehouse">
+        <createTable tableName="devices">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="serial_number" type="varchar(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_devices_serial_number"/>
+            </column>
+            <column name="type" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(255)"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="002-create-reservations" author="warehouse">
+        <createTable tableName="reservations">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="request_id" type="uuid">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_reservations_request_id"/>
+            </column>
+            <column name="device_id" type="bigint">
+                <constraints nullable="false" foreignKeyName="fk_reservations_device"
+                             referencedTableName="devices" referencedColumnNames="id"/>
+            </column>
+            <column name="status" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="reserved_at" type="timestamp with time zone"><constraints nullable="false"/></column>
+            <column name="issued_at" type="timestamp with time zone"/>
+        </createTable>
+        <createIndex tableName="reservations" indexName="idx_reservations_device_id">
+            <column name="device_id"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="003-unique-reserved-device" author="warehouse">
+        <sql>
+            CREATE UNIQUE INDEX uk_reservations_reserved_device
+                ON reservations (device_id) WHERE status = 'RESERVED';
+        </sql>
+        <rollback>
+            <dropIndex indexName="uk_reservations_reserved_device" tableName="reservations"/>
+        </rollback>
+    </changeSet>
+    <changeSet id="004-rename-missing-device-status" author="warehouse">
+        <update tableName="devices">
+            <column name="status" value="UNAVAILABLE"/>
+            <where>status = 'MISSING'</where>
+        </update>
+    </changeSet>
+</databaseChangeLog>

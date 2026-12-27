@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+    <changeSet id="001-create-notifications" author="portal">
+        <createTable tableName="notifications">
+            <column name="event_id" type="uuid"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="account_id" type="bigint"><constraints nullable="false"/></column>
+            <column name="invoice_id" type="bigint"><constraints nullable="false"/></column>
+            <column name="paid_at" type="timestamp with time zone"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="notifications" indexName="idx_notifications_account_paid_at">
+            <column name="account_id"/>
+            <column name="paid_at"/>
+        </createIndex>
+    </changeSet>
+    <changeSet id="002-create-kafka-message-audit" author="portal">
+        <createTable tableName="kafka_message_audit">
+            <column name="id" type="bigint" autoIncrement="true" generationType="BY DEFAULT">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="event_id" type="uuid"/>
+            <column name="attempt" type="integer"/>
+            <column name="topic" type="varchar(249)"><constraints nullable="false"/></column>
+            <column name="partition_id" type="integer"><constraints nullable="false"/></column>
+            <column name="message_offset" type="bigint"><constraints nullable="false"/></column>
+            <column name="status" type="varchar(10)"><constraints nullable="false"/></column>
+            <column name="error_code" type="text"/>
+            <column name="error_message" type="text"/>
+            <column name="received_at" type="timestamp with time zone"><constraints nullable="false"/></column>
+            <column name="processed_at" type="timestamp with time zone"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+</databaseChangeLog>
