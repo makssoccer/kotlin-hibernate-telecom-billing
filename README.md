@@ -1,135 +1,112 @@
 # Telecom Billing
 
-Учебный backend мобильного оператора по мотивам Service Delivery Platform и Real-time Billing. Целевая модель охватывает регистрацию абонентов, ведение баланса и кредитного лимита, выставление и оплату квитанций, подключение и отключение дополнительных услуг. Стоимость услуг задаётся на уровне пакета. Для отдельного базового тарифа и тарификации звонков или трафика потребуется расширить модель.
+![Kotlin](https://img.shields.io/badge/Kotlin-JVM-7F52FF) ![JDK](https://img.shields.io/badge/JDK-21-245680) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4-397720) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-336791) ![Kafka](https://img.shields.io/badge/Apache_Kafka-KRaft-252525)
 
-Стек проекта — Kotlin, Java 21, Maven, Spring Boot, Spring Web MVC, нативный Hibernate ORM, PostgreSQL и Liquibase. Работа с приложением предполагается через REST API.
+Учебная система мобильного оператора на Kotlin. Абонент подключает пакет, оплачивает квитанцию и получает уведомление. Если для пакета нужна приставка, её можно заказать со склада. На этом примере проект показывает, как разделить работу между транзакцией Hibernate, синхронным REST-запросом и доставкой события через Kafka.
 
-## Целевая схема PostgreSQL
+[Запуск](#локальный-запуск) · [Проверка](#проверка-без-изменения-данных) · [Сценарии и границы транзакций](docs/architecture/README.md) · [Postman](postman/telecom-local.postman_collection.json)
 
-| Таблица | Поля и ограничения | Назначение |
-| --- | --- | --- |
-| `subscribers` | `id` PK, `phone_number` UNIQUE, `last_name` NOT NULL, `first_name` NOT NULL, `status` | Абоненты мобильного оператора |
-| `billing_account` | `id` PK, `subscriber_id` FK NOT NULL UNIQUE, `balance`, `credit_limit` | Основной лицевой счёт абонента |
-| `invoices` | `invoice_id` PK, `account_id` FK NOT NULL, `amount`, `billing_month`, `is_paid`, nullable `issued_at` и `paid_at` | Квитанции на оплату с фиксированной суммой |
-| `invoice_items` | `id` PK, `invoice_id` FK, `package_id`, `package_title`, `amount`; UNIQUE `(invoice_id, package_id)` | Снимки пакетов при выставлении квитанции |
-| `telecom_packages` | `pkg_id` PK, `title`, `monthly_fee` | Справочник пакетов, например «Роуминг» |
-| `account_packages` | `account_id` FK, `pkg_id` FK, `active`, nullable `activated_at`, nullable `pending_invoice_id` FK; составной PK `(account_id, pkg_id)` | Состояние подключения и время последней активации |
+## Четыре независимых приложения
+
+| Сервис и документация | HTTP | Зона ответственности | Инфраструктура |
+|---|---:|---|---|
+| [API Gateway](api-gateway/README.md) | 8090 | Два маршрута чтения каталога, таймауты и Circuit Breaker | Без базы данных |
+| [Telecom Billing](telecom-billing/README.md) | 8080 | Абоненты, счета, каталог, подключения, квитанции и оплата | PostgreSQL 5433 |
+| [Warehouse](warehouse-service/README.md) | 8081 | Устройства, остатки и резервы | PostgreSQL 5434 |
+| [Subscriber Portal](subscriber-portal-service/README.md) | 8082 | Уведомления, аудит доставки, обновление баланса через SSE | PostgreSQL 5435, Kafka 9092 |
 
 ```mermaid
-erDiagram
-    subscribers ||..o| billing_account : has
-    billing_account ||..o{ invoices : receives
-    invoices ||..o{ invoice_items : contains
-    billing_account ||--o{ account_packages : activates
-    telecom_packages ||--o{ account_packages : appears_in
+flowchart LR
+    Client[Postman] -->|GET каталога| GW[API Gateway]
+    GW -->|REST| B[Telecom Billing]
+    Client -->|Счета и платежи| B
+    B -->|Резервирование| W[Warehouse]
+    Client -->|Баланс и уведомления| P[Subscriber Portal]
+    P -->|GET баланса| B
+    B -->|Оплата и обновление баланса| K[Kafka]
+    K -->|События| P
+    P -->|Результат обработки| K
+    K -->|Подтверждение| B
+    P -->|SSE| Client
+    B --- DB1[(Billing DB)]
+    W --- DB2[(Warehouse DB)]
+    P --- DB3[(Portal DB)]
 ```
 
-- **Абонент ↔ лицевой счёт (1:1).** Поле `billing_account.subscriber_id` ссылается на `subscribers.id`. Связью `@OneToOne` владеет `BillingAccount`. Каждый счёт имеет владельца, а абонент может существовать без счёта. Ограничение UNIQUE допускает максимум один счёт на абонента.
-- **Лицевой счёт → квитанции (1:N).** Внешний ключ `invoices.account_id` соответствует `Invoice.account` с `@ManyToOne`. Коллекция `BillingAccount.invoices` использует `@OneToMany(mappedBy = "account")`. У счёта может быть несколько квитанций за один месяц, поэтому пара `(account_id, billing_month)` без ограничения UNIQUE.
-- **Лицевые счета ↔ пакеты.** `BillingAccount` управляет коллекцией `AccountPackage`. Составной ключ оставляет одну строку на пару счёт–пакет. Отключение сохраняет строку и время последней активации. Удаление счёта убирает его связи.
-
-## Бизнес-правила и практика Hibernate
-
-- Регистрация через `POST /api/subscribers` в одной транзакции сохраняет абонента и открывает ему лицевой счёт с нулевым балансом и кредитным лимитом. В POST и PUT поля `lastName` и `firstName` обязательны, каждое длиной до 255. Ответы GET, POST и PUT возвращают оба поля.
-- `DELETE /api/subscribers/{id}` в одной транзакции удаляет абонента, его счёт без квитанций и подключения этого счёта. Если есть квитанции, возвращает `409 Conflict` и сохраняет записи. При удалении возвращает `200 OK` с сообщением «Абонент удалён», при отсутствии записи — `200 OK` с сообщением «Абонент не найден».
-- При оплате блокируй лицевой счёт, проверяй принадлежность квитанции и признак оплаты, затем списывай сумму и выставляй `is_paid` в той же транзакции. Оплата допустима при `balance - amount >= -credit_limit`. Для денежных значений используй BigDecimal и PostgreSQL numeric.
-- Приложение хранит денежные значения в `BigDecimal`. При сохранении масштаб и допустимый диапазон определяет PostgreSQL через `numeric(19,2)`.
-- Отключение пакета меняет `active` на `false`. Общий пакет, подключения других счетов и выставленные квитанции сохраняются.
-- Удаление связанных квитанций через REMOVE и orphanRemoval проверяй на одноразовой тестовой БД. В рабочем сценарии сохраняй историю начислений.
-- В отдельной Hibernate Session сравни `flush() → rollback()` и `flush() → commit()`. После каждого опыта перечитай баланс и квитанцию в новой сессии.
-
-## Структура и состояние проекта
-
-| Пакет | Назначение |
-| --- | --- |
-| `subscriber` | Абоненты и регистрация |
-| `account` | Лицевые счета, операции с балансом, квитанции и подключение услуг |
-| `packagecatalog` | Справочник пакетов и цены |
-| `support.web` | Обработка ошибок HTTP |
-
-Внутри бизнес-пакетов `api` отвечает за HTTP, `application` — за сценарии и транзакции, `domain` — за сущности и бизнес-правила, `persistence` — за репозитории.
-
-В коде реализованы HTTP-операции с абонентами и каталогом пакетов, пополнение и изменение кредитного лимита, разовое выставление и оплата квитанций.
-
-## Подключения и квитанции
-
-```http
-PUT /api/billing-accounts/42/packages/1
-Content-Type: application/json
-
-{"active":true}
-```
-
-Для отключения передайте `{"active":false}`. Ответ `200 OK` содержит `accountId`, `packageId` и `active`. Переключение не меняет баланс. Для пакета, ожидающего оплаты, запрос с `active: true` возвращает `409 Conflict` с полями `message` и `invoiceId`. Запрос с `active: false` сохраняет ожидание.
-
-```http
-POST /api/billing-accounts/42/package-invoices
-Content-Type: application/json
-
-{"packageIds":[1,2]}
-```
-
-Каждый уникальный выбранный неактивный пакет записывается в позицию квитанции со снимком ID, названия и цены. Итог равен сумме позиций и сохраняется при изменениях в каталоге. При положительной сумме ответ `201 Created` содержит квитанцию за текущий месяц UTC. Если баланса хватает, квитанция сразу оплачивается и все новые пакеты активируются в той же транзакции. При недостатке баланса квитанция остаётся неоплаченной, а выбранные неактивные связи привязываются к ней и остаются выключенными. Ответ содержит пустой `connectedPackageIds`. Автооплата использует только баланс. При нулевой сумме новые бесплатные пакеты активируются без квитанции. Запрос с уже активными пакетами возвращает `200 OK` с пустым `connectedPackageIds` и `invoice: null`. Если хотя бы один выбранный пакет уже ожидает оплаты, запрос возвращает `409 Conflict` с полями `message` и `invoiceId` существующей квитанции.
-
-```http
-POST /api/billing-accounts/42/invoices/17/pay
-```
-
-Ручная оплата возвращает `200 OK` с квитанцией и `paid: true`. В одной транзакции сумма списывается с учётом кредитного лимита, фиксируется оплата, активируются ожидающие связи этой квитанции и очищаются их ссылки на неё. Повторная оплата возвращает тот же результат. При недостатке средств операция возвращает `409 Conflict`. Старые квитанции без связанных пакетов можно оплатить в обычном порядке.
-
-Запрос `GET /api/billing-accounts/42/invoices/17` возвращает сохранённую квитанцию счёта или `404`. Ответы выставления, оплаты и чтения содержат `issuedAt`, `paidAt` в UTC и `items` с полями `packageId`, `packageTitle`, `amount`. `paidAt` записывается при первой успешной оплате. У старых квитанций неизвестные даты остаются `null`, список позиций пуст, итоговая сумма сохраняется.
-
-## Нативный Hibernate
-
-Spring создаёт нативную `SessionFactory` из `DataSource` после Liquibase. `LocalSessionFactoryBuilder.scanPackages(...)` находит аннотированные сущности в пакете приложения и его подпакетах. `Subscriber`, `BillingAccount`, `Invoice` и `TelecomPackage` используют аннотации Jakarta Persistence и доступ к полям. Hibernate проверяет схему в режиме `validate`. Сервис задаёт границу транзакции через `fromTransaction` или `inTransaction`, а репозиторий работает с переданной `Session` и HQL.
+> Версия для локальной разработки. Через Gateway доступны только два GET каталога. Остальные операции вызываются напрямую на портах сервисов. Пользовательской авторизации пока нет. Не открывайте эти порты в публичную сеть.
 
 ## Локальный запуск
 
-Для запуска нужны JDK 21, Maven и Docker с Compose.
+Понадобятся JDK 21, Docker с Compose и свободные порты из таблицы. Каждый каталог сервиса содержит собственные `pom.xml` и Maven Wrapper. Первый запуск Maven и Docker требует доступа к зависимостям и образам.
 
-```powershell
-docker compose up -d --wait
-mvn spring-boot:run
+### 1. Поднять базы данных и Kafka
+
+Из корня репозитория в PowerShell или Bash выполните команды по очереди.
+
+```bash
+docker compose -f telecom-billing/compose.yml up -d --wait
+docker compose -f warehouse-service/compose.yml up -d --wait
+docker compose -f subscriber-portal-service/compose.yml up -d --wait
 ```
 
-По умолчанию PostgreSQL доступен на 127.0.0.1:5433, имя базы telecom_billing, пользователь и пароль telecom. При изменении TELECOM_DB_PORT задай соответствующий порт в TELECOM_DB_URL. Данные хранятся в именованном томе postgres-data.
+PostgreSQL хранит данные в именованных томах. Схемы создаёт Liquibase при запуске приложений, затем Hibernate проверяет соответствие маппингов. В обычном режиме Billing загружает демонстрационные счета, в том числе `-7201`.
 
-Точка входа Liquibase — `src/main/resources/db/changelog/db.changelog-master.xml`. Он подключает базовую схему 001–005, опциональные демоданные 006 и миграцию 007 для ожидающих подключений. Миграция 008 добавляет даты квитанции и таблицу позиций. Составной внешний ключ в 007 ограничивает ссылку на квитанцию тем же лицевым счётом. PostgreSQL требует неотрицательный кредитный лимит и баланс не ниже отрицательного лимита, запрещая `NaN` в обоих полях. Обязательное поле `subscribers.status` по умолчанию равно пустой строке, а `account_packages.active` — `false`. Для первого запуска базовой цепочки требуется пустая БД. После применения changelog оформляйте изменения новыми changeset. Hibernate проверяет схему в режиме `validate` после Liquibase.
+### 2. Настроить чтение каталога
 
-Демонстрационные данные из changeset `006-demo-data` загружаются только с явно включённым контекстом `demo`:
+Создайте за пределами репозитория файл `~/.telecom-billing/gateway.properties`. В Windows это `%USERPROFILE%\.telecom-billing\gateway.properties`. Добавьте одну строку, заменив пример собственным случайным значением без запятых.
 
-```powershell
-$env:SPRING_LIQUIBASE_CONTEXTS = "demo"
-mvn spring-boot:run
+```properties
+telecom.gateway.key=<ваш-локальный-ключ>
 ```
 
-Фиксированные отрицательные ID демо-записей оставляют обычную последовательность ID свободной. При повторном запуске Liquibase пропускает уже выполненный changeset.
+Одинаковое значение должны получить Billing и Gateway. Вместо файла можно задать обоим процессам `TELECOM_GATEWAY_KEY`. Клиенту этот ключ не нужен. Если ключ не задан, чтение каталога вернёт `403`. [Как устроена проверка](api-gateway/README.md).
 
-### Данные для проверки Kafka
+### 3. Запустить приложения
 
-Набор для Kafka загружается при обычном запуске без контекста `demo`. Он добавляет счета от `-7201` до `-7210` и пакет `Kafka Demo` (`-7301`, цена 5.00). На счетах `-7201`…`-7205` баланс 0.00, на остальных 10.00.
-Например, пополните `-7201` через `POST /api/billing-accounts/-7201/top-up` с `{"amount":5}`, затем выставьте квитанцию через `POST /api/billing-accounts/-7201/package-invoices` с `{"packageIds":[-7301]}`.
+Откройте корень в IntelliJ IDEA и подключите четыре `pom.xml` как Maven-проекты. Используйте JDK 21. Для запуска из терминала откройте четыре вкладки в корне, по одной на строку.
 
-## Пакет с приставкой
+| Класс в IDEA | Команда в PowerShell |
+|---|---|
+| `WarehouseServiceApplication` | `cd warehouse-service; .\mvnw.cmd spring-boot:run` |
+| `SubscriberPortalApplication` | `cd subscriber-portal-service; .\mvnw.cmd spring-boot:run` |
+| `TelecomBillingApplication` | `cd telecom-billing; .\mvnw.cmd spring-boot:run` |
+| `ApiGatewayApplication` | `cd api-gateway; .\mvnw.cmd spring-boot:run` |
 
-Укажите `requiredDeviceType` при создании пакета. Для существующего пакета тип фиксирован. Адрес склада настраивается через `TELECOM_WAREHOUSE_BASE_URL` (по умолчанию `http://127.0.0.1:8081`).
+В Bash перейдите в каталог соответствующего приложения и выполните `bash ./mvnw spring-boot:run`. Для проверки компиляции достаточно цели `compile`.
 
-```http
-POST /api/telecom-packages
-Content-Type: application/json
+## Проверка без изменения данных
 
-{"title":"Домашнее ТВ","monthlyFee":15.00,"requiredDeviceType":"IPTV_STB"}
+Импортируйте [коллекцию Postman](postman/telecom-local.postman_collection.json) или выполните запросы в терминале. В Windows PowerShell используйте `curl.exe` вместо `curl`.
+
+```bash
+curl -i http://localhost:8090/api/telecom-packages
+curl -i http://localhost:8080/api/billing-accounts/-7201/balance
+curl -i "http://localhost:8081/api/devices/availability?type=IPTV_STB"
+curl -i http://localhost:8082/api/portal/accounts/-7201/balance
+curl -i http://localhost:8082/api/portal/accounts/-7201/notifications
 ```
 
-Выставьте квитанцию через `POST /api/billing-accounts/42/package-invoices` с телом `{"packageIds":[7]}`. При необходимости оплатите её через `POST /api/billing-accounts/42/invoices/{invoiceId}/pay`. Ответ операции, которая активировала пакет, содержит `deviceOffers` с `packageId`, `deviceType` и предложением заказать приставку. Пока квитанция не оплачена, список пуст.
+При штатном запуске все пять запросов возвращают `200`. Сравните баланс в Billing и Portal для одного счёта. Пустой список уведомлений до первой оплаты допустим. Если Gateway вернул `503`, проверьте доступность Billing и состояние Circuit Breaker.
 
-```http
-POST /api/billing-accounts/42/packages/7/device-orders
-Content-Type: application/json
+## Что изучить в коде
 
-{"address":"Минск, пример адреса доставки"}
+- [Оплата и блокировки](telecom-billing/src/main/kotlin/study/telecom/telecom_billing/account/application/InvoiceService.kt) — как сохранить оплату и событие outbox в одной транзакции.
+- [Повторный заказ](warehouse-service/src/main/kotlin/study/telecom/warehouse/reservation/application/ReservationService.kt) — как один `requestId` защищает от двойного резервирования.
+- [Обработка событий](subscriber-portal-service/src/main/kotlin/study/telecom/subscriber_portal/notification/integration/InvoicePaidListener.kt) — как Portal распознаёт повторную доставку.
+- [Защита от сбоев](api-gateway/src/main/kotlin/study/telecom/api_gateway/configuration/BillingRoutes.kt) — когда Gateway временно прекращает обращения к Billing.
+
+## Остановка
+
+Остановите приложения, затем выполните команды из корня. Именованные тома с данными сохранятся.
+
+```bash
+docker compose -f subscriber-portal-service/compose.yml stop
+docker compose -f warehouse-service/compose.yml stop
+docker compose -f telecom-billing/compose.yml stop
 ```
 
-Для активного пакета ответ `200` содержит `requestId`, `reservationId`, `serialNumber`, `deviceType` и `deliveryMessage`. Адрес используется только для проверки входного запроса. Доставка пока представлена заглушкой. Ответ склада `409` с кодом `NO_DEVICE_AVAILABLE` означает отсутствие приставок. Биллинг возвращает `409` клиенту. При сбое связи или неожиданном ответе склада биллинг возвращает `503`. При обновлении сначала запустите новую версию склада, которая возвращает этот код. Повтор использует тот же идентификатор резерва.
+## Roadmap
 
-Миграция 010 переносит оплату ранее зарезервированных пакетов в обычный процесс подключения. Таблица из 009 сохраняет UUID запросов, резервы и историческую ссылку на квитанцию.
+- [ ] Подключить Keycloak и Spring Security, проверять права на операции и принадлежность счёта.
+- [ ] Расширить маршрутизацию Gateway на остальные публичные REST-операции.
+- [ ] Вынести общую конфигурацию безопасности сервисов в Spring Boot Starter.

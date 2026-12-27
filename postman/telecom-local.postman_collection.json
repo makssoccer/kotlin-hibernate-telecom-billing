@@ -1,0 +1,71 @@
+{
+  "info": {
+    "name": "Telecom Billing · Локальная проверка",
+    "description": "Пять запросов без изменения данных. Номер демосчёта задаётся переменной accountId.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8090",
+      "type": "string"
+    },
+    {
+      "key": "billingUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "warehouseUrl",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "portalUrl",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "accountId",
+      "value": "-7201",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Каталог через Gateway",
+      "request": {
+        "method": "GET",
+        "url": "{{gatewayUrl}}/api/telecom-packages"
+      }
+    },
+    {
+      "name": "02 · Баланс в Billing",
+      "request": {
+        "method": "GET",
+        "url": "{{billingUrl}}/api/billing-accounts/{{accountId}}/balance"
+      }
+    },
+    {
+      "name": "03 · Свободные приставки",
+      "request": {
+        "method": "GET",
+        "url": "{{warehouseUrl}}/api/devices/availability?type=IPTV_STB"
+      }
+    },
+    {
+      "name": "04 · Баланс в Portal",
+      "request": {
+        "method": "GET",
+        "url": "{{portalUrl}}/api/portal/accounts/{{accountId}}/balance"
+      }
+    },
+    {
+      "name": "05 · Уведомления",
+      "request": {
+        "method": "GET",
+        "url": "{{portalUrl}}/api/portal/accounts/{{accountId}}/notifications"
+      }
+    }
+  ]
+}
