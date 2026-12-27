@@ -30,3 +30,17 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local settings and build outputs
+.env
+.env.*
+!.env.example
+*.log
+**/.mvn/wrapper/maven-wrapper.jar
+.kotlin/
+.DS_Store
+/AGENTS.md
+/.agents/
+/PROJECT_CONTEXT.md
+/USAGE-SERVICE-TEMP.md
+!/postman/
